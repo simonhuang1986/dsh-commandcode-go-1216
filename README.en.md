@@ -58,7 +58,12 @@ All fields optional, defaults work out of the box:
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `apiKeyEnv` | `string` | `"COMMANDCODE_API_KEY"` | Env var name (or credential ref) holding the API key |
-| `baseURL` | `string` | `"https://api.commandcode.ai"` | Command Code gateway base URL; `/alpha/generate` is appended |
+| `baseURL` | `string` | `"https://api.commandcode.ai"` | Command Code gateway base URL; `v1` appends `/v1/generate`, `legacy` appends `/alpha/generate` |
+| `apiMode` | `string` | `"v1"` | Transport mode: `v1` = official CLI 1.95+ `/v1/generate` with CLI identity headers; `legacy` = old `/alpha/generate` (rollback/comparison) |
+| `cliVersion` | `string` | `"1.96.2"` | `x-command-code-version` header in `v1` mode |
+| `cliSurface` | `string` | `"cli"` | `x-cli-surface` header in `v1` mode |
+| `projectSlug` | `string` | current directory basename | `x-project-slug` header in `v1` mode |
+| `tasteLearning` | `boolean` | `false` | `x-taste-learning` header in `v1` mode |
 | `maxTokens` | `number` | `64000` | Per-request output token cap |
 | `defaultContextWindow` | `number` | `1000000` | Fallback context capacity when a model has no exact value |
 | `maxRequestImageBytes` | `number` | `2097152` (2 MiB) | Inline base64 image budget for one request |

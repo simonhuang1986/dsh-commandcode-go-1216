@@ -25,6 +25,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import type { RetryPolicyConfig } from '@deepseek-ai/dsh-llm';
 import type { CommandCodeGoConnectionOptions, CommandCodeGoModel } from './adapter.js';
+import type { CommandCodeApiMode } from './identity.js';
 export { CommandCodeGoAdapter, DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_REQUEST_IMAGE_BYTES, DEFAULT_MAX_TOKENS, DEFAULT_STREAM_IDLE_TIMEOUT_MS, } from './adapter.js';
 export type { CommandCodeGoAdapterOptions, CommandCodeGoConnectionOptions, CommandCodeGoModel } from './adapter.js';
 export { fetchGoModels } from './models.js';
@@ -85,6 +86,16 @@ export interface Config {
      * the same limit into a readable 429.
      */
     http1?: boolean;
+    /** Transport mode: `v1` (official CLI `/v1/generate` + identity headers, default) or `legacy` (`/alpha/generate`). */
+    apiMode?: CommandCodeApiMode;
+    /** `x-command-code-version` value in `v1` mode (default `1.96.2`). */
+    cliVersion?: string;
+    /** `x-cli-surface` value in `v1` mode (default `cli`). */
+    cliSurface?: string;
+    /** `x-project-slug` value in `v1` mode (default: current directory basename). */
+    projectSlug?: string;
+    /** `x-taste-learning` value in `v1` mode (default `false`). */
+    tasteLearning?: boolean;
 }
 export declare const AccountProfile: z<AccountProfile>;
 export declare const Config: z<Schemastery.ObjectS<NoInfer<{
@@ -96,6 +107,11 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     maxRequestImageBytes: z<number, number, "volatile-defined">;
     retryPolicy: z<NoInfer<RetryPolicyConfig>, NoInfer<RetryPolicyConfig>, "volatile">;
     http1: z<boolean, boolean, "volatile-defined">;
+    apiMode: z<string, string, "volatile-defined">;
+    cliVersion: z<string, string, "volatile-defined">;
+    cliSurface: z<string, string, "volatile-defined">;
+    projectSlug: z<string, string, "volatile-defined">;
+    tasteLearning: z<boolean, boolean, "volatile-defined">;
 }>>, Schemastery.ObjectT<NoInfer<{
     accounts: z<NoInfer<import("@deepseek-ai/cosmokit").Dict<AccountProfile, string>>, NoInfer<import("@deepseek-ai/cosmokit").Dict<AccountProfile, string>>, "volatile-defined">;
     apiKeyEnv: z<string, string, "volatile-defined">;
@@ -105,6 +121,11 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     maxRequestImageBytes: z<number, number, "volatile-defined">;
     retryPolicy: z<NoInfer<RetryPolicyConfig>, NoInfer<RetryPolicyConfig>, "volatile">;
     http1: z<boolean, boolean, "volatile-defined">;
+    apiMode: z<string, string, "volatile-defined">;
+    cliVersion: z<string, string, "volatile-defined">;
+    cliSurface: z<string, string, "volatile-defined">;
+    projectSlug: z<string, string, "volatile-defined">;
+    tasteLearning: z<boolean, boolean, "volatile-defined">;
 }>>, "plain">;
 /**
  * {@link Config} as the Loader holds it: every field is volatile, so a settings write

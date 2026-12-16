@@ -56,7 +56,12 @@ echo 'COMMANDCODE_API_KEY: [your key, be like user_xxxx]' >> ~/.dsh/.credentials
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `apiKeyEnv` | `string` | `"COMMANDCODE_API_KEY"` | 读取 API Key 的环境变量名（或 credential ref） |
-| `baseURL` | `string` | `"https://api.commandcode.ai"` | Command Code 网关 base URL，`/alpha/generate` 自动追加 |
+| `baseURL` | `string` | `"https://api.commandcode.ai"` | Command Code 网关 base URL；`v1` 模式追加 `/v1/generate`，`legacy` 模式追加 `/alpha/generate` |
+| `apiMode` | `string` | `"v1"` | 传输模式：`v1` = 官方 CLI 1.95+ 的 `/v1/generate` 与 CLI 身份头；`legacy` = 旧 `/alpha/generate`（回退/对照用） |
+| `cliVersion` | `string` | `"1.96.2"` | `v1` 模式的 `x-command-code-version` 头 |
+| `cliSurface` | `string` | `"cli"` | `v1` 模式的 `x-cli-surface` 头 |
+| `projectSlug` | `string` | 当前目录 basename | `v1` 模式的 `x-project-slug` 头 |
+| `tasteLearning` | `boolean` | `false` | `v1` 模式的 `x-taste-learning` 头 |
 | `maxTokens` | `number` | `64000` | 单次请求输出 token 上限 |
 | `defaultContextWindow` | `number` | `1000000` | 模型无精确 contextWindow 时的兜底值 |
 | `maxRequestImageBytes` | `number` | `2097152`（2 MiB） | 单次请求允许内联的 base64 图片字节上限 |

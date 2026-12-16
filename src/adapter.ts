@@ -48,7 +48,6 @@ import type { AttachmentStore, ImageAttachmentRef, ImageRequestTarget, RequestIm
 import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import {
   buildRequest,
-  CC_VERSION,
   chunkState,
   collectRequestImages,
   DEFAULT_MAX_TOKENS,
@@ -59,6 +58,8 @@ import {
   streamErrorDetail,
 } from './protocol.js'
 import type { RequestImages } from './protocol.js'
+import { buildCommandHeaders, gatewayUrl } from './identity.js'
+import type { CommandCodeApiMode } from './identity.js'
 
 /** One catalog model advertised by the adapter. */
 export interface CommandCodeGoModel {
@@ -96,6 +97,16 @@ export interface CommandCodeGoConnectionOptions {
   retryPolicy: ResolvedRetryPolicy
   /** Send gateway traffic over HTTP/1.1 instead of the runtime default. */
   http1: boolean
+  /** Transport mode: `v1` (`/v1/generate` + CLI identity) or `legacy` (`/alpha/generate`). */
+  apiMode: CommandCodeApiMode
+  /** `x-command-code-version` sent in `v1` mode. */
+  cliVersion: string
+  /** `x-cli-surface` sent in `v1` mode. */
+  cliSurface: string
+  /** `x-project-slug` sent in `v1` mode. */
+  projectSlug: string
+  /** `x-taste-learning` sent in `v1` mode. */
+  tasteLearning: boolean
 }
 
 /** Constructor options for {@link CommandCodeGoAdapter}. */
@@ -391,16 +402,16 @@ export class CommandCodeGoAdapter extends LlmAdapter {
   ): AsyncIterable<StreamChunk> {
     const messages = this.requestMessages(options.messages)
     const images = await this.prepareRequestImages(messages, signal, connection.maxRequestImageBytes)
-    const body = buildRequest({ ...options, messages }, images)
+    const body = buildRequest({ ...options, messages }, images, connection.apiMode)
     const payload = JSON.stringify(body)
-    const headers: Record<string, string> = {
-      'authorization': `Bearer ${apiKey}`,
-      'content-type': 'application/json',
-      'x-command-code-version': CC_VERSION,
-      'x-cli-environment': 'production',
-      'x-co-flag': 'false',
-      ...attributionHeaders(),
-    }
+    const headers = buildCommandHeaders({
+      apiMode: connection.apiMode,
+      apiKey,
+      cliVersion: connection.cliVersion,
+      cliSurface: connection.cliSurface,
+      projectSlug: connection.projectSlug,
+      tasteLearning: connection.tasteLearning,
+    }, attributionHeaders())
 
     let response: Response
     try {
@@ -412,7 +423,7 @@ export class CommandCodeGoAdapter extends LlmAdapter {
       }
       const dispatcher = connection.http1 ? await gatewayDispatcher() : undefined
       if (dispatcher !== undefined) init.dispatcher = dispatcher
-      response = await fetch(`${connection.baseURL}/alpha/generate`, init)
+      response = await fetch(gatewayUrl(connection.baseURL, connection.apiMode), init)
     } catch (error: unknown) {
       if (signal.aborted) throw error
       // errorChain unwraps undici's `TypeError: fetch failed` down to the real
@@ -473,7 +484,15 @@ export class CommandCodeGoAdapter extends LlmAdapter {
  * where a rate limit is not.
  */
 function upstreamErrorCode(status: number, detail: string): string {
-  if (detail.includes('MODEL_NOT_IN_PLAN')) return 'PERMISSION'
+  if (detail.includes('MODEL_NOT_IN_PLAN')) return 'MODEL_UNSUPPORTED'
+  // The plan/harness gate is a client-upgrade or permission condition, not a
+  // bad key: the same 403 comes back for a valid key that the Go plan refuses
+  // outside the Command Code harnesses.
+  if (detail.includes('FORBIDDEN')
+    || detail.includes('only be used in the Command Code harness')
+    || detail.includes('upgrade_required')) {
+    return 'CLIENT_UPGRADE_REQUIRED'
+  }
   if (detail.includes('PREMIUM_CREDITS_EXHAUSTED') || isQuotaExceededError(detail)) return QUOTA_EXCEEDED_CODE
   if (status === 429 || detail.includes('RATE_LIMITED')) return 'RATE_LIMIT'
   if (status === 401 || status === 403) return 'AUTH'

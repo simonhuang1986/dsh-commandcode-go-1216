@@ -18,6 +18,7 @@ import type { GenerateOptions, ImageAttachmentAccess, LlmModelInfo, LlmProviderI
 import type { CredentialRef } from '@deepseek-ai/dsh-credentials';
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment';
 import { DEFAULT_MAX_TOKENS } from './protocol.js';
+import type { CommandCodeApiMode } from './identity.js';
 /** One catalog model advertised by the adapter. */
 export interface CommandCodeGoModel {
     /** Wire model id accepted by the gateway. */
@@ -53,6 +54,16 @@ export interface CommandCodeGoConnectionOptions {
     retryPolicy: ResolvedRetryPolicy;
     /** Send gateway traffic over HTTP/1.1 instead of the runtime default. */
     http1: boolean;
+    /** Transport mode: `v1` (`/v1/generate` + CLI identity) or `legacy` (`/alpha/generate`). */
+    apiMode: CommandCodeApiMode;
+    /** `x-command-code-version` sent in `v1` mode. */
+    cliVersion: string;
+    /** `x-cli-surface` sent in `v1` mode. */
+    cliSurface: string;
+    /** `x-project-slug` sent in `v1` mode. */
+    projectSlug: string;
+    /** `x-taste-learning` sent in `v1` mode. */
+    tasteLearning: boolean;
 }
 /** Constructor options for {@link CommandCodeGoAdapter}. */
 export interface CommandCodeGoAdapterOptions {

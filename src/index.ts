@@ -34,6 +34,13 @@ import type {} from '@deepseek-ai/cordis-plugin-loader'
 import { CommandCodeGoAdapter, DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_REQUEST_IMAGE_BYTES, DEFAULT_MAX_TOKENS, DEFAULT_STREAM_IDLE_TIMEOUT_MS } from './adapter.js'
 import type { CommandCodeGoConnectionOptions, CommandCodeGoModel } from './adapter.js'
 import { fetchGoModels } from './models.js'
+import {
+  DEFAULT_API_MODE,
+  DEFAULT_CLI_SURFACE,
+  DEFAULT_CLI_VERSION,
+  defaultProjectSlug,
+} from './identity.js'
+import type { CommandCodeApiMode } from './identity.js'
 
 export {
   CommandCodeGoAdapter,
@@ -112,6 +119,16 @@ export interface Config {
    * the same limit into a readable 429.
    */
   http1?: boolean
+  /** Transport mode: `v1` (official CLI `/v1/generate` + identity headers, default) or `legacy` (`/alpha/generate`). */
+  apiMode?: CommandCodeApiMode
+  /** `x-command-code-version` value in `v1` mode (default `1.96.2`). */
+  cliVersion?: string
+  /** `x-cli-surface` value in `v1` mode (default `cli`). */
+  cliSurface?: string
+  /** `x-project-slug` value in `v1` mode (default: current directory basename). */
+  projectSlug?: string
+  /** `x-taste-learning` value in `v1` mode (default `false`). */
+  tasteLearning?: boolean
 }
 
 export const AccountProfile: z<AccountProfile> = z.object({
@@ -133,6 +150,11 @@ export const Config = z.object({
   maxRequestImageBytes: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_REQUEST_IMAGE_BYTES).volatile(),
   retryPolicy: RetryPolicySchema.volatile(),
   http1: z.boolean().default(false).volatile(),
+  apiMode: z.string().default(DEFAULT_API_MODE).volatile(),
+  cliVersion: z.string().default(DEFAULT_CLI_VERSION).volatile(),
+  cliSurface: z.string().default(DEFAULT_CLI_SURFACE).volatile(),
+  projectSlug: z.string().default(defaultProjectSlug()).volatile(),
+  tasteLearning: z.boolean().default(false).volatile(),
 })
 
 /**
@@ -157,6 +179,11 @@ function liveConfig(config: LiveConfig): Config {
     maxRequestImageBytes: config.maxRequestImageBytes.get(),
     retryPolicy: config.retryPolicy.get(),
     http1: config.http1.get(),
+    apiMode: config.apiMode.get(),
+    cliVersion: config.cliVersion.get(),
+    cliSurface: config.cliSurface.get(),
+    projectSlug: config.projectSlug.get(),
+    tasteLearning: config.tasteLearning.get(),
   }) as Config
 }
 
@@ -192,6 +219,11 @@ export function resolveAccounts(config: Config, scanned: readonly CommandCodeGoM
     models: scanned,
     retryPolicy: resolveRetryPolicy(profile?.retryPolicy ?? config.retryPolicy, 'commandcode-go-provider: retryPolicy'),
     http1: config.http1 ?? false,
+    apiMode: config.apiMode === 'legacy' ? 'legacy' : 'v1',
+    cliVersion: config.cliVersion ?? DEFAULT_CLI_VERSION,
+    cliSurface: config.cliSurface ?? DEFAULT_CLI_SURFACE,
+    projectSlug: config.projectSlug ?? defaultProjectSlug(),
+    tasteLearning: config.tasteLearning ?? false,
   }]))
 }
 

@@ -31,6 +31,7 @@ import type {
 } from '@deepseek-ai/dsh-llm'
 import type { ImageAttachmentRef, RequestImageAttachment } from '@deepseek-ai/dsh-attachment'
 import { platform, arch } from 'node:os'
+import type { CommandCodeApiMode } from './identity.js'
 
 /**
  * Gateway version pinned to a known-good Command Code CLI release.
@@ -123,8 +124,8 @@ interface CcRequestEnvelope {
     gitStatus: string
     recentCommits: unknown[]
   }
-  memory: string
-  taste: string
+  memory: string | null
+  taste: string | null
   skills: null
   permissionMode: string
   params: {
@@ -408,7 +409,11 @@ function isImageOnlyUserTurn(turn: CcMessage): boolean {
 }
 
 /** Build the gateway request envelope for one harness call. */
-export function buildRequest(options: GenerateOptions, images?: RequestImages): CcRequestEnvelope {
+export function buildRequest(
+  options: GenerateOptions,
+  images?: RequestImages,
+  apiMode: CommandCodeApiMode = 'v1',
+): CcRequestEnvelope {
   let system = options.system ?? ''
   const messages: CcMessage[] = []
   // Image-only user turns split from tool results (read_image bytes) must not
@@ -498,8 +503,10 @@ export function buildRequest(options: GenerateOptions, images?: RequestImages): 
       gitStatus: '',
       recentCommits: [],
     },
-    memory: '',
-    taste: '',
+    // The CLI 1.96 wire carries JSON null for the optional memory/taste
+    // fields; legacy `/alpha/generate` expects the empty-string shape.
+    memory: apiMode === 'legacy' ? '' : null,
+    taste: apiMode === 'legacy' ? '' : null,
     skills: null,
     permissionMode: 'standard',
     params,

@@ -18,6 +18,7 @@
  */
 import type { GenerateOptions, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm';
 import type { ImageAttachmentRef, RequestImageAttachment } from '@deepseek-ai/dsh-attachment';
+import type { CommandCodeApiMode } from './identity.js';
 /**
  * Gateway version pinned to a known-good Command Code CLI release.
  *
@@ -114,8 +115,8 @@ interface CcRequestEnvelope {
         gitStatus: string;
         recentCommits: unknown[];
     };
-    memory: string;
-    taste: string;
+    memory: string | null;
+    taste: string | null;
     skills: null;
     permissionMode: string;
     params: {
@@ -138,7 +139,7 @@ interface CcRequestEnvelope {
  */
 export declare function collectRequestImages(messages: readonly RequestMessage[]): ImageAttachmentRef[];
 /** Build the gateway request envelope for one harness call. */
-export declare function buildRequest(options: GenerateOptions, images?: RequestImages): CcRequestEnvelope;
+export declare function buildRequest(options: GenerateOptions, images?: RequestImages, apiMode?: CommandCodeApiMode): CcRequestEnvelope;
 /**
  * Mutable per-stream translation state, owned by the adapter and threaded
  * through every {@link eventToChunks} call in arrival order.
