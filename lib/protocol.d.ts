@@ -1,13 +1,13 @@
 /**
  * Command Code Go wire protocol: translate between the harness LLM vocabulary
- * and Command Code's private `/alpha/generate` gateway.
+ * and Command Code's private CLI gateway.
  *
  * The Go plan is the only Command Code plan without Provider-API access, so
  * the standard OpenAI-compatible endpoints answer 403 `upgrade_required` for
- * a Go subscription. The CLI gateway at `POST /alpha/generate` is the
- * transport every Go-plan request must use. This module serializes the
- * gateway request body and parses its line-delimited JSON stream back into
- * harness `StreamChunk`s.
+ * a Go subscription. Requests use the CLI gateway: `POST /v1/generate` with
+ * CLI identity headers by default, or `/alpha/generate` in `legacy` mode.
+ * This module serializes the gateway request body and parses its
+ * line-delimited JSON stream back into harness `StreamChunk`s.
  *
  * The request envelope shape mirrors the `cmd` CLI (`command-code` npm
  * package) and the opencode commandcode-go provider plugin:
@@ -20,12 +20,8 @@ import type { GenerateOptions, RequestMessage, StreamChunk } from '@deepseek-ai/
 import type { ImageAttachmentRef, RequestImageAttachment } from '@deepseek-ai/dsh-attachment';
 import type { CommandCodeApiMode } from './identity.js';
 /**
- * Gateway version pinned to a known-good Command Code CLI release.
- *
- * The gateway refuses a request whose version is missing (`403
- * upgrade_required`) and reads the client's feature set off this header, so it
- * tracks the published CLI rather than a release we happened to test against:
- * this is what `command-code@latest` ships.
+ * Version header pinned for the legacy `/alpha/generate` transport.
+ * `v1` mode uses the configurable CLI version from `identity.ts`.
  */
 export declare const CC_VERSION = "1.74.0";
 /** Last-resort output cap when a request carries no maxTokens (matches the adapter default). */
@@ -174,7 +170,7 @@ export declare function chunkState(toolSchemas?: ReadonlyMap<string, unknown>): 
  */
 export declare function eventToChunks(event: CcStreamEvent, state: ChunkState): StreamChunk[];
 /**
- * Parse a line-delimited JSON byte stream from `/alpha/generate` into events.
+ * Parse a line-delimited JSON byte stream from the Command Code generate gateway into events.
  * Lines are bare JSON objects (the gateway sends no `data:` SSE prefix).
  */
 export declare function parseEventStream(stream: ReadableStream<Uint8Array>): AsyncGenerator<CcStreamEvent>;

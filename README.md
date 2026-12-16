@@ -1,31 +1,33 @@
-# dsh-commandcode-go-provider
+# dsh-commandcode-go-1216
 
-Command Code Go API provider for dsh.
+Command Code Go API provider for dsh（基于 jiesou/dsh-commandcode-go-provider 的二次开发）。
 
 [English](README.en.md)
+
+> **来源声明**：本项目基于 [jiesou/dsh-commandcode-go-provider](https://github.com/jiesou/dsh-commandcode-go-provider)（MIT License，Copyright (c) 2026 jiesou）二次开发。原项目版权归原作者所有；如本项目内容涉及侵权，请联系 [simonhuang1986](https://github.com/simonhuang1986) 处理。详见 [NOTICE.md](NOTICE.md)。
 
 Command Code 提供的订阅分两种：
 
 1. **Provider API**：提供标准 OpenAI 兼容端点，可以直接接入任何 agent harness，不需要第三方插件。
-2. **Go / GOAT / Pro Plan**：调用 Provider API 端点会返回 `403 upgrade_required`，只能通过 Command Code 私有的 CLI 网关 `/alpha/generate` 使用（vendor lock-in）。
+2. **Go / GOAT / Pro Plan**：调用 Provider API 端点会返回 `403 upgrade_required`，需通过 Command Code 私有 CLI 网关使用。官方 CLI 1.95+ 走 `/v1/generate` 并携带 CLI 身份头；旧网关 `/alpha/generate` 仍可用 `apiMode: legacy` 回退。
 
-本插件针对第二种情况：通过 `/alpha/generate` 流式接入 DSH 的原生 `LlmAdapter`，让 Go / GOAT / Pro Plan 用户直接在 DSH 中使用订阅的模型。模型列表不写死在代码里，插件在启动时从 `/provider/v1/models?view=client` 拉取实时目录——官方 `command-code` CLI 自己读的同一个 catalog：
+本插件针对第二种情况：默认通过 `/v1/generate` 流式接入 DSH 的原生 `LlmAdapter`，让 Go / GOAT / Pro Plan 用户直接在 DSH 中使用订阅的模型。模型列表不写死在代码里，插件在启动时从 `/provider/v1/models?view=client` 拉取实时目录——官方 `command-code` CLI 自己读的同一个 catalog：
 
 - 只保留 `minimumPlan` 为 `individual-go` 且未 `hidden` 的模型，无需维护品牌名单。
 - 同一份 catalog 还提供每个模型的输入模态（是否支持图片）与 Reasoning Effort 档位。
 
 ## 安装
 
-从 npm 安装（预构建产物，推荐）：
+从 GitHub 安装（当前）：
 
 ```sh
-dsh plugin --profile web add @jiesou/dsh-commandcode-go-provider
+dsh plugin --profile web add github:simonhuang1986/dsh-commandcode-go-1216
 ```
 
-或从 GitHub 安装：
+npm 发布后可用包名安装：
 
 ```sh
-dsh plugin --profile web add github:jiesou/dsh-commandcode-go-provider
+dsh plugin --profile web add dsh-commandcode-go-1216
 ```
 
 ## 安装之后
@@ -44,7 +46,7 @@ echo 'COMMANDCODE_API_KEY: [your key, be like user_xxxx]' >> ~/.dsh/.credentials
 
 ```yaml
 - id: commandcode-go-provider
-  name: '@jiesou/dsh-commandcode-go-provider'
+  name: 'dsh-commandcode-go-1216'
   config:
     apiKeyEnv: COMMANDCODE_API_KEY
     baseURL: https://api.commandcode.ai
@@ -74,7 +76,7 @@ echo 'COMMANDCODE_API_KEY: [your key, be like user_xxxx]' >> ~/.dsh/.credentials
 
 ```yaml
 - id: commandcode-go-provider
-  name: '@jiesou/dsh-commandcode-go-provider'
+  name: 'dsh-commandcode-go-1216'
   config:
     accounts:
       commandcode-1:
@@ -104,7 +106,7 @@ Reasoning effort 不需要配置：档位来自官方 CLI catalog，模型只暴
 
 ## 图片
 
-`/alpha/generate` 是无状态的：网关不保存图片，也没有上传接口（官方 CLI 同样把整段历史里的图片每轮内联重发一次）。所以本插件按 DSH 的路由标准处理图片：
+Command Code 的 generate 网关（`v1` 默认 `/v1/generate`，`legacy` 为 `/alpha/generate`）是无状态的：网关不保存图片，也没有上传接口（官方 CLI 同样把整段历史里的图片每轮内联重发一次）。所以本插件按 DSH 的路由标准处理图片：
 
 - 单张图片重编码到 1 MiB 以内（2048×2048 像素总预算）。
 - 一轮请求内联的 base64 图片总量超过 `maxRequestImageBytes`（默认 2 MiB）时，不发请求，而是抛出 `IMAGE_OFFLOAD_REQUIRED` 并报出需要 offload 的张数。DSH 会据此把**最旧**的图片记入 `image/offload` 事件并重试；之后每轮都以占位文本代替这些图片的字节，模型仍能从占位文本里读到图片身份和可读路径。
@@ -114,25 +116,16 @@ Reasoning effort 不需要配置：档位来自官方 CLI catalog，模型只暴
 
 ## 兼容性
 
-声明在 `package.json` 的 `dsh.compatibility`：DSH `>=0.1.7-alpha.1 <0.2.0`，Node.js `^22.19.0 || >=24.0.0`，Profile `web` / `headless`。
+声明在 `package.json` 的 `dsh.compatibility`：DSH `>=0.2.0-rc.2 <0.3`，Node.js `^22.19.0 || >=24.0.0`，Profile `web` / `headless`。
 
-`>=0.1.7-alpha.1` 是硬下限，不是偏好：该版本起 dsh-llm 把工具结果改成独立的 `role: 'tool'` 消息（`toolCallId` 移到消息层），并重写了 dsh-settings 的表单模型（`installSection` 被 `SettingsForms` 取代、配置字段需标记 `volatile()` 才会出现在设置页）。本插件按新模型实现，0.1.6 及更早的 `role: 'user'` + `tool-result` block 形态不再支持。
+本机实测环境：DSH `0.2.2-rc.5`（`/v1/generate` 协议）。`dshReleases` 标注兼容的版本见 `package.json`。
 
-逐版本证据（每个版本都用 `dsh plugin add <tarball>` 装进一次性 Profile，冷启动到发出真实请求，再卸载）：
+## 来源与版权
 
-| DSH 版本 | 安装 | 启动 | 卸载 |
-| --- | --- | --- | --- |
-| 0.1.7-rc.2 | 通过 | 通过 | 通过 |
-
-0.1.7-alpha.1 / alpha.2 / rc.1 满足声明下限，但未逐版本实测。
-
-复现方式：`DSH_HOME=<空目录> dsh --profile compat --from-default-profile headless`，装入对应版本的 `@deepseek-ai/dsh-base` / 依赖与插件 tarball，`dsh --profile compat --dump-config` 检查插件行，冷启动用真实网关请求校验 provider 与模型目录，最后 `dsh plugin --profile compat remove` 复查卸载后仍能启动。
-
-## Credit
-
-移植自 [brent-weatherall/opencode-commandcode-provider](https://github.com/brent-weatherall/opencode-commandcode-provider) 到 DSH。
-
-本 plugin 加入了动态模型元数据提取功能，从 <https://api.commandcode.ai/provider/v1/models?view=client> 解析。
+- 本项目 fork 自 [jiesou/dsh-commandcode-go-provider](https://github.com/jiesou/dsh-commandcode-go-provider)（MIT License，Copyright (c) 2026 jiesou），在其基础上做了 `/v1/generate` 协议适配等二次开发。
+- 上游移植自 [brent-weatherall/opencode-commandcode-provider](https://github.com/brent-weatherall/opencode-commandcode-provider) 到 DSH。
+- 动态模型元数据提取来自 <https://api.commandcode.ai/provider/v1/models?view=client>。
+- 如本项目内容涉及侵权，请联系 [simonhuang1986](https://github.com/simonhuang1986) 处理。
 
 ## License
 

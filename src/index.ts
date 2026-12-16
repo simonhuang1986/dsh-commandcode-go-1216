@@ -1,10 +1,11 @@
 /**
- * dsh-commandcode-go-provider — Command Code Go provider for the dsh harness.
+ * dsh-commandcode-go-1216 — Command Code Go provider for the dsh harness.
  *
  * A Go-plan subscription has no Provider-API access: the OpenAI-compatible
  * endpoints (`/provider/v1/chat/completions`) answer 403 `upgrade_required`,
- * so every request must go through Command Code's private CLI gateway at
- * `/alpha/generate`. This plugin:
+ * so requests go through Command Code's private CLI gateway: `/v1/generate`
+ * with CLI identity headers by default, with `/alpha/generate` kept as a
+ * `legacy` fallback. This plugin:
  *
  * 1. Scans the client model catalog (`/provider/v1/models?view=client`, open
  *    endpoint — the same one the official `command-code` CLI reads) and keeps
@@ -13,7 +14,7 @@
  *    so no model metadata is hard-coded.
  * 2. Registers one configurable provider route per configured account (the
  *    `accounts` dictionary; a single default account when it is absent) whose
- *    adapter streams over `/alpha/generate`, so the harness model picker,
+ *    adapter streams over the CLI gateway (`/v1/generate` by default), so the harness model picker,
  *    tools, and reasoning-effort controls all work against the Go catalog —
  *    once per account, sharing one scanned catalog.
  * 3. Resolves each account's bearer key per request through the credential
@@ -63,7 +64,7 @@ const DEFAULT_DISPLAY_NAME = 'Command Code Go'
 const DEFAULT_SETTINGS_NS = 'commandcode-go-provider'
 const DEFAULT_API_KEY_ENV = 'COMMANDCODE_API_KEY'
 
-/** Default gateway base; `/alpha/generate` is appended. */
+/** Default gateway base; the endpoint path is chosen by `apiMode`. */
 const DEFAULT_BASE_URL = 'https://api.commandcode.ai'
 
 /**

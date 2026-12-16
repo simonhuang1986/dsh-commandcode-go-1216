@@ -1,31 +1,33 @@
-# dsh-commandcode-go-provider
+# dsh-commandcode-go-1216
 
-Command Code Go API provider for dsh.
+Command Code Go API provider for dsh (a derivative work based on jiesou/dsh-commandcode-go-provider).
 
 [简体中文](README.md)
+
+> **Attribution**: This project is a derivative work based on [jiesou/dsh-commandcode-go-provider](https://github.com/jiesou/dsh-commandcode-go-provider) (MIT License, Copyright (c) 2026 jiesou). All original copyrights remain with their respective authors. If you believe this project infringes your rights, please contact [simonhuang1986](https://github.com/simonhuang1986). See [NOTICE.md](NOTICE.md) for details.
 
 Command Code subscriptions come in two flavors:
 
 1. **Provider API**: standard OpenAI-compatible endpoints that plug into any agent harness directly, no third-party plugin needed.
-2. **Go / GOAT / Pro Plan**: calling the Provider API returns `403 upgrade_required`; these plans can only be used through Command Code's private CLI gateway `/alpha/generate` (vendor lock-in).
+2. **Go / GOAT / Pro Plan**: calling the Provider API returns `403 upgrade_required`; these plans use Command Code's private CLI gateway. The official CLI 1.95+ uses `/v1/generate` with CLI identity headers; the old `/alpha/generate` gateway remains available via `apiMode: legacy`.
 
-This plugin solves the second case: it streams over `/alpha/generate` through DSH's native `LlmAdapter`, letting Go / GOAT / Pro Plan users use their subscribed models directly inside DSH. Models are **never hardcoded** — on startup the plugin fetches the live catalog from `/provider/v1/models?view=client`, the same one the official `command-code` CLI reads:
+This plugin solves the second case: by default it streams over `/v1/generate` through DSH's native `LlmAdapter`, letting Go / GOAT / Pro Plan users use their subscribed models directly inside DSH. Models are **never hardcoded** — on startup the plugin fetches the live catalog from `/provider/v1/models?view=client`, the same one the official `command-code` CLI reads:
 
 - Only models whose `minimumPlan` is `individual-go` and that are not `hidden` are kept, with no brand list to maintain.
 - The same catalog supplies each model's input modalities (image support) and supported Reasoning Effort levels.
 
 ## Install
 
-From npm (prebuilt, recommended):
+From GitHub (current):
 
 ```sh
-dsh plugin --profile web add @jiesou/dsh-commandcode-go-provider
+dsh plugin --profile web add github:simonhuang1986/dsh-commandcode-go-1216
 ```
 
-Or from GitHub:
+After an npm release, install by package name:
 
 ```sh
-dsh plugin --profile web add github:jiesou/dsh-commandcode-go-provider
+dsh plugin --profile web add dsh-commandcode-go-1216
 ```
 
 Your Command Code API key should be written to `~/.dsh/.credentials.yaml`:
@@ -46,7 +48,7 @@ All fields optional, defaults work out of the box:
 
 ```yaml
 - id: commandcode-go-provider
-  name: '@jiesou/dsh-commandcode-go-provider'
+  name: 'dsh-commandcode-go-1216'
   config:
     apiKeyEnv: COMMANDCODE_API_KEY
     baseURL: https://api.commandcode.ai
@@ -76,7 +78,7 @@ The `accounts` dictionary exposes several accounts of the same Go plan as severa
 
 ```yaml
 - id: commandcode-go-provider
-  name: '@jiesou/dsh-commandcode-go-provider'
+  name: 'dsh-commandcode-go-1216'
   config:
     accounts:
       commandcode-1:
@@ -106,7 +108,7 @@ Reasoning effort needs no configuration: levels come from the official CLI catal
 
 ## Images
 
-`/alpha/generate` is stateless: the gateway stores no image and exposes no upload endpoint (the official CLI also re-sends every historical image inline on every turn). So this plugin follows the DSH route standard:
+The Command Code generate gateway (`v1` defaults to `/v1/generate`; `legacy` uses `/alpha/generate`) is stateless: the gateway stores no image and exposes no upload endpoint (the official CLI also re-sends every historical image inline on every turn). So this plugin follows the DSH route standard:
 
 - Each image is re-encoded to fit 1 MiB (under a 2048×2048 pixel budget).
 - When the inline base64 images of one request exceed `maxRequestImageBytes` (default 2 MiB), no request is sent; the adapter throws `IMAGE_OFFLOAD_REQUIRED` naming how many occurrences must be offloaded. DSH records the **oldest** ones in an `image/offload` event and retries; from then on their bytes are replaced by placeholder text that still names the image identity and a readable path.
@@ -116,25 +118,16 @@ Both values count base64 characters (about 4/3 of the raw bytes). The default pa
 
 ## Compatibility
 
-Declared in `package.json` under `dsh.compatibility`: DSH `>=0.1.7-alpha.1 <0.2.0`, Node.js `^22.19.0 || >=24.0.0`, profiles `web` / `headless`.
+Declared in `package.json` under `dsh.compatibility`: DSH `>=0.2.0-rc.2 <0.3`, Node.js `^22.19.0 || >=24.0.0`, profiles `web` / `headless`.
 
-`>=0.1.7-alpha.1` is a hard floor, not a preference: that release made dsh-llm carry tool results as first-class `role: 'tool'` messages (`toolCallId` moved to the message) and rewrote the dsh-settings form model (`installSection` replaced by `SettingsForms`, and a config field only appears on the settings page once it is marked `volatile()`). This plugin implements the new model; the pre-0.1.7 `role: 'user'` + `tool-result` block shape is no longer supported.
+Tested locally on DSH `0.2.2-rc.5` with the `/v1/generate` protocol. See `package.json` for the releases marked compatible in `dshReleases`.
 
-Per-release evidence (each release installed into a disposable profile with `dsh plugin add <tarball>`, cold-started until it issued a real request, then uninstalled):
+## Attribution and copyright
 
-| DSH version | install | start | uninstall |
-| --- | --- | --- | --- |
-| 0.1.7-rc.2 | passed | passed | passed |
-
-0.1.7-alpha.1 / alpha.2 / rc.1 meet the declared floor but were not each verified end to end.
-
-Reproduce with `DSH_HOME=<empty dir> dsh --profile compat --from-default-profile headless`, add that release's `@deepseek-ai/dsh-base` and the plugin tarball, check the plugin row in `dsh --profile compat --dump-config`, cold-start a real gateway request to exercise the provider and its model catalog, then `dsh plugin --profile compat remove` and confirm the profile still boots.
-
-## Credit
-
-Port of [brent-weatherall/opencode-commandcode-provider](https://github.com/brent-weatherall/opencode-commandcode-provider) to DSH.
-
-This plugin adds dynamic model metadata extraction, parsed from <https://api.commandcode.ai/provider/v1/models?view=client>.
+- This project is forked from [jiesou/dsh-commandcode-go-provider](https://github.com/jiesou/dsh-commandcode-go-provider) (MIT License, Copyright (c) 2026 jiesou), with secondary development including `/v1/generate` protocol support.
+- Upstream is a port of [brent-weatherall/opencode-commandcode-provider](https://github.com/brent-weatherall/opencode-commandcode-provider) to DSH.
+- Dynamic model metadata is parsed from <https://api.commandcode.ai/provider/v1/models?view=client>.
+- If you believe this project infringes your rights, please contact [simonhuang1986](https://github.com/simonhuang1986).
 
 ## License
 

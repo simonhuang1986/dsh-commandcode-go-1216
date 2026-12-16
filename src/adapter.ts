@@ -1,8 +1,8 @@
 /**
  * Command Code Go adapter: a harness `LlmAdapter` whose stream transport is
- * Command Code's private `/alpha/generate` gateway, which is the only
- * endpoint a Go-plan subscription can call (the OpenAI-compatible Provider
- * API answers 403 for Go).
+ * Command Code's private CLI gateway. The default `v1` mode speaks the
+ * official CLI 1.95+ `/v1/generate` protocol with CLI identity headers; the
+ * `legacy` mode keeps `/alpha/generate` for rollback.
  *
  * The adapter is transport-only: per-account connection facts (display name,
  * base URL, key reference) arrive through a route-aware thunk resolved once
@@ -83,7 +83,7 @@ export interface CommandCodeGoConnectionOptions {
   displayName: string
   /** Credential reference resolved per request. */
   apiKeyEnv: CredentialRef
-  /** Gateway base URL; `/alpha/generate` is appended. */
+  /** Gateway base URL; the endpoint path is chosen by `apiMode`. */
   baseURL: string
   /** Default per-request output cap. */
   maxTokens: number
