@@ -31,6 +31,7 @@ import {
   resolveImageAttachmentAccess,
 } from '@deepseek-ai/dsh-llm'
 import type {
+  BuiltinLlmFailureCode,
   GenerateOptions,
   ImageAttachmentAccess,
   ImageBlock,
@@ -60,6 +61,7 @@ import {
 import type { RequestImages } from './protocol.js'
 import { buildCommandHeaders, gatewayUrl } from './identity.js'
 import type { CommandCodeApiMode } from './identity.js'
+import { llmFailure } from './error.js'
 
 /** One catalog model advertised by the adapter. */
 export interface CommandCodeGoModel {
@@ -170,15 +172,20 @@ const REQUEST_IMAGE_POLICY = { maxPixels: 4_194_304, maxBytes: 1_048_576 }
 
 /**
  * Deterministic request target for one source image under the route budgets.
- * Both spellings of the same budget ride along: dsh >= 0.1.6 reads
- * `width`/`height`, earlier releases read `maxPixels`, and each validates only
- * the fields it knows, so one target serves either runtime.
+ * Two harness generations read different byte-budget spellings: dsh <= 0.2.x
+ * reads the single encoded-byte target `maxBytes`; dsh 0.4+ reads the hard cap
+ * `maxImageBytes` and the soft target `imageTargetBytes`. Each release
+ * validates only the fields it knows, so one target carrying both serves
+ * either runtime (the same trick the previous `maxPixels` spelling used).
  */
-function requestImageTarget(ref: ImageAttachmentRef): ImageRequestTarget & { maxPixels: number } {
+type CompatibleImageRequestTarget = ImageRequestTarget & { maxBytes: number }
+
+function requestImageTarget(ref: ImageAttachmentRef): CompatibleImageRequestTarget {
   return {
     ...requestImageDimensions(ref.width, ref.height, REQUEST_IMAGE_POLICY.maxPixels),
-    maxPixels: REQUEST_IMAGE_POLICY.maxPixels,
     maxBytes: REQUEST_IMAGE_POLICY.maxBytes,
+    maxImageBytes: REQUEST_IMAGE_POLICY.maxBytes,
+    imageTargetBytes: REQUEST_IMAGE_POLICY.maxBytes,
   }
 }
 
@@ -204,7 +211,7 @@ function requestImageVersions(
   return (block) => {
     const bytes = lengths.get(block.attachment.attachmentId)
     if (bytes === undefined) {
-      throw new LlmError(`no request bytes resolved for image attachment ${block.attachment.attachmentId}`, 'MISSING_ATTACHMENT')
+      throw llmFailure(`no request bytes resolved for image attachment ${block.attachment.attachmentId}`, 'MISSING_ATTACHMENT')
     }
     return base64Length(bytes)
   }
@@ -483,7 +490,7 @@ export class CommandCodeGoAdapter extends LlmAdapter {
  * key is fine when the plan is not, and an exhausted balance is terminal
  * where a rate limit is not.
  */
-function upstreamErrorCode(status: number, detail: string): string {
+function upstreamErrorCode(status: number, detail: string): BuiltinLlmFailureCode {
   if (detail.includes('MODEL_NOT_IN_PLAN')) return 'MODEL_UNSUPPORTED'
   // The plan/harness gate is a client-upgrade or permission condition, not a
   // bad key: the same 403 comes back for a valid key that the Go plan refuses

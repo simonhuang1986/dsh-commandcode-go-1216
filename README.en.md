@@ -118,9 +118,9 @@ Both values count base64 characters (about 4/3 of the raw bytes). The default pa
 
 ## Compatibility
 
-Declared in `package.json` under `dsh.compatibility`: DSH `>=0.2.0-rc.2 <0.3`, Node.js `^22.19.0 || >=24.0.0`, profiles `web` / `headless`.
+Declared in `package.json` under `dsh.compatibility`: DSH `>=0.2.0-rc.2 <0.5.0`, Node.js `^22.19.0 || >=24.0.0`, profiles `web` / `headless`.
 
-Tested locally on DSH `0.2.2-rc.5` with the `/v1/generate` protocol. See `package.json` for the releases marked compatible in `dshReleases`.
+Tested locally on DSH `0.2.2-rc.5` with the `/v1/generate` protocol. On DSH `0.4.0-rc.1` it passes typecheck and a mock smoke (LlmAdapter, registration, custom error code, request-image target). See `package.json` for the releases marked compatible in `dshReleases`.
 
 ## Attribution and copyright
 

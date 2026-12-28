@@ -32,6 +32,7 @@ import type {
 import type { ImageAttachmentRef, RequestImageAttachment } from '@deepseek-ai/dsh-attachment'
 import { platform, arch } from 'node:os'
 import type { CommandCodeApiMode } from './identity.js'
+import { llmFailure } from './error.js'
 
 /**
  * Version header pinned for the legacy `/alpha/generate` transport.
@@ -308,7 +309,7 @@ function safeParseJson(raw: string): unknown {
 function imagePart(ref: ImageAttachmentRef, images: RequestImages | undefined): CcUserPart {
   const version = images?.get(ref.attachmentId)
   if (version === undefined) {
-    throw new LlmError(`no request bytes resolved for image attachment ${ref.attachmentId}`, 'MISSING_ATTACHMENT')
+    throw llmFailure(`no request bytes resolved for image attachment ${ref.attachmentId}`, 'MISSING_ATTACHMENT')
   }
   return {
     type: 'image',

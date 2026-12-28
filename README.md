@@ -116,9 +116,9 @@ Command Code 的 generate 网关（`v1` 默认 `/v1/generate`，`legacy` 为 `/a
 
 ## 兼容性
 
-声明在 `package.json` 的 `dsh.compatibility`：DSH `>=0.2.0-rc.2 <0.3`，Node.js `^22.19.0 || >=24.0.0`，Profile `web` / `headless`。
+声明在 `package.json` 的 `dsh.compatibility`：DSH `>=0.2.0-rc.2 <0.5.0`，Node.js `^22.19.0 || >=24.0.0`，Profile `web` / `headless`。
 
-本机实测环境：DSH `0.2.2-rc.5`（`/v1/generate` 协议）。`dshReleases` 标注兼容的版本见 `package.json`。
+本机实测环境：DSH `0.2.2-rc.5`（`/v1/generate` 协议）。DSH `0.4.0-rc.1` 已完成类型检查与 mock 冒烟（`LlmAdapter` / 注册 / 自定义错误码 / 图片请求目标）。`dshReleases` 标注兼容的版本见 `package.json`。
 
 ## 来源与版权
 

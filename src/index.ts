@@ -25,7 +25,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { assertUsableApiKey, errorChain, LlmError, resolveImageAttachmentAccess, resolveRetryPolicy, RetryPolicySchema } from '@deepseek-ai/dsh-llm'
+import { errorChain, LlmError, resolveImageAttachmentAccess, resolveRetryPolicy, RetryPolicySchema } from '@deepseek-ai/dsh-llm'
 import type { RetryPolicyConfig } from '@deepseek-ai/dsh-llm'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
@@ -55,6 +55,37 @@ export { fetchGoModels } from './models.js'
 export type { GoModel } from './models.js'
 export { chunkState } from './protocol.js'
 export type { ChunkState } from './protocol.js'
+
+/** Characters no HTTP header can carry; the same test the harness's shared
+ * key check used, now living in `@deepseek-ai/dsh-credentials`'s
+ * `normalizeApiKey` (0.4+). Kept local so the plugin serves both the 0.2.x
+ * and 0.4.x harness lines. */
+const LEGAL_API_KEY = /^[\x21-\x7E]+$/
+
+/**
+ * Validate one supplied API key. Replaces the removed
+ * `@deepseek-ai/dsh-llm` export `assertUsableApiKey`: the trim and the two
+ * rejection reasons behave exactly as the harness-wide check, and a bad key
+ * still fails with `INVALID_CREDENTIAL` before any request is sent.
+ */
+function assertUsableApiKey(raw: string, pkg: string, ref: string): string {
+  const value = raw.trim()
+  if (value.length === 0) {
+    throw new LlmError(
+      `${pkg}: the API key resolved from ${ref} is blank; set ${ref} to the raw key`
+      + ' (the web Models page writes it) or export it in the launching environment',
+      'INVALID_CREDENTIAL',
+    )
+  }
+  if (!LEGAL_API_KEY.test(value)) {
+    throw new LlmError(
+      `${pkg}: the API key resolved from ${ref} contains characters no HTTP header can carry;`
+      + ` set ${ref} to the raw key alone (the web Models page writes it)`,
+      'INVALID_CREDENTIAL',
+    )
+  }
+  return value
+}
 
 export const name = 'commandcode-go-provider'
 export const inject = ['llm']
